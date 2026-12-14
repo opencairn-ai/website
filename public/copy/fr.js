@@ -22,7 +22,7 @@ window.CAIRN_COPY.fr = {
     contact: "Faites-nous signe",
     contactUrl: "mailto:bonjourhi@opencairn.ai",
     github: "Contribuez sur GitHub",
-    githubUrl: "https://github.com/opencairn-ai",
+    githubUrl: "https://github.com/opencairn-ai/opencairn-stack",
   },
 
   intro: {
