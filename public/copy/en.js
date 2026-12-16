@@ -298,10 +298,16 @@ window.CAIRN_COPY.en = {
     heading: "Find a recipe for your hardware",
     hint: "Select a recipe to see its files.",
     listLabel: "Recipes",
+    loading: "Loading the recipes from the stack repository.",
+    failed: "This page could not read the recipes from the stack repository. Check your network, then try again.",
+    retry: "Try again",
+    source: {
+      before: "Recipe files come from the",
+      repo: "opencairn-stack repository",
+    },
     filters: {
       label: "Filters",
       hardware: "Hardware",
-      useCase: "Use case",
       all: "All",
       name: "{name}:",
       model: "Model",
@@ -315,11 +321,21 @@ window.CAIRN_COPY.en = {
       contextDefault: "Default",
       tools: "Tool calling",
       reasoning: "Reasoning",
-      useCase: "Use case",
     },
     columnsShort: {
       server: "Server",
       tools: "Tools",
+    },
+    hardwareNames: {
+      "cpu-any": "CPU",
+      "nvidia-any": "NVIDIA GPU",
+      "nvidia-dgxa100": "DGX A100",
+      "nvidia-gb10": "GB10",
+      "nvidia-rtx6000": "RTX 6000",
+    },
+    serverNames: {
+      sglang: "SGLang",
+      vllm: "vLLM",
     },
     facts: {
       image: "Model server image",
@@ -333,22 +349,9 @@ window.CAIRN_COPY.en = {
     where: "{server} on {hardware}",
     empty: "No recipe matches these filters. Remove a filter to see more recipes.",
     noSelection: "Select a recipe to see its configuration.",
-    useCases: {
-      chat: "Chat",
-      coding: "Coding",
-      documents: "Documents",
-      credit: "The use cases use benchmark data from",
-      creditAnd: "and",
-    },
     tips: {
       kinds: {
-        useCase: "Use case",
         fact: "Configuration",
-      },
-      useCases: {
-        chat: "A person talks with the model: questions, writing and explanations.",
-        coding: "The model writes and changes code, in an editor or in a coding tool.",
-        documents: "The model reads documents as images: pages, tables, charts and forms.",
       },
       tags: {
         context: "The maximum length of one request, in tokens: the input plus the answer.",
@@ -362,6 +365,9 @@ window.CAIRN_COPY.en = {
       kind: "Recipe",
       close: "Close the card",
       files: "Recipe files",
+      filesLoading: "Opening this file.",
+      filesFailed: "This page could not open this file. Use the GitHub link above.",
+      filesNone: "This recipe has no files.",
       copy: "Copy",
       copied: "Copied",
       copyFailed: "Copy failed",
@@ -369,6 +375,8 @@ window.CAIRN_COPY.en = {
       github: "Open the recipe on GitHub",
       use: {
         title: "Use this recipe",
+        clone: "Clone the stack repository.",
+        setup: "Run the setup script. It asks for your choices and saves them in the file .env.",
         select: "Set these values in the file .env, or run ./model-selection.sh and select them.",
         start: "Start the stack.",
       },

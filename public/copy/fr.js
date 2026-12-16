@@ -298,10 +298,16 @@ window.CAIRN_COPY.fr = {
     heading: "Trouvez une recette pour votre matériel",
     hint: "Sélectionnez une recette pour voir ses fichiers.",
     listLabel: "Recettes",
+    loading: "Chargement des recettes depuis le dépôt de la pile.",
+    failed: "Cette page n’a pas pu lire les recettes dans le dépôt de la pile. Vérifiez votre connexion, puis réessayez.",
+    retry: "Réessayer",
+    source: {
+      before: "Les fichiers des recettes proviennent du",
+      repo: "dépôt opencairn-stack",
+    },
     filters: {
       label: "Filtres",
       hardware: "Matériel",
-      useCase: "Cas d’utilisation",
       all: "Tous",
       name: "{name}\u00a0:",
       model: "Modèle",
@@ -315,13 +321,22 @@ window.CAIRN_COPY.fr = {
       contextDefault: "Défaut",
       tools: "Appel d’outils",
       reasoning: "Raisonnement",
-      useCase: "Cas d’utilisation",
     },
     columnsShort: {
       server: "Serveur",
       tools: "Outils",
       reasoning: "Raison.",
-      useCase: "Usage",
+    },
+    hardwareNames: {
+      "cpu-any": "CPU",
+      "nvidia-any": "NVIDIA GPU",
+      "nvidia-dgxa100": "DGX A100",
+      "nvidia-gb10": "GB10",
+      "nvidia-rtx6000": "RTX 6000",
+    },
+    serverNames: {
+      sglang: "SGLang",
+      vllm: "vLLM",
     },
     facts: {
       image: "Image du serveur",
@@ -335,22 +350,9 @@ window.CAIRN_COPY.fr = {
     where: "{server} sur {hardware}",
     empty: "Aucune recette ne correspond à ces filtres. Retirez un filtre pour voir plus de recettes.",
     noSelection: "Sélectionnez une recette pour voir sa configuration.",
-    useCases: {
-      chat: "Conversation",
-      coding: "Programmation",
-      documents: "Documents",
-      credit: "Les cas d’utilisation s’appuient sur des données d’évaluation de",
-      creditAnd: "et",
-    },
     tips: {
       kinds: {
-        useCase: "Cas d’utilisation",
         fact: "Configuration",
-      },
-      useCases: {
-        chat: "Une personne converse avec le modèle : questions, rédaction et explications.",
-        coding: "Le modèle écrit et modifie du code, dans un éditeur ou dans un outil de programmation.",
-        documents: "Le modèle lit des documents sous forme d’images : pages, tableaux, graphiques et formulaires.",
       },
       tags: {
         context: "La longueur maximale d’une requête, en jetons : l’entrée plus la réponse.",
@@ -364,6 +366,9 @@ window.CAIRN_COPY.fr = {
       kind: "Recette",
       close: "Fermer la fiche",
       files: "Fichiers de la recette",
+      filesLoading: "Ouverture de ce fichier.",
+      filesFailed: "Cette page n’a pas pu ouvrir ce fichier. Utilisez le lien GitHub ci-dessus.",
+      filesNone: "Cette recette n’a aucun fichier.",
       copy: "Copier",
       copied: "Copié",
       copyFailed: "Échec de la copie",
@@ -371,6 +376,8 @@ window.CAIRN_COPY.fr = {
       github: "Ouvrir la recette sur GitHub",
       use: {
         title: "Utiliser cette recette",
+        clone: "Copiez le dépôt de la pile sur votre machine.",
+        setup: "Lancez le script d’installation. Il demande vos choix et les enregistre dans le fichier .env.",
         select: "Définissez ces valeurs dans le fichier .env, ou lancez ./model-selection.sh et sélectionnez-les.",
         start: "Démarrez la pile.",
       },

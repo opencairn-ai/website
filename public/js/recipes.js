@@ -1,39 +1,30 @@
 (() => {
   "use strict";
 
-  const STACK_IS_PUBLIC = false;
   const SHOW_MODEL_SEARCH = false;
 
   const app = window.CAIRN_APP;
-  const data = window.CAIRN_RECIPES;
+  const loadRecipes = window.CAIRN_RECIPES_SOURCE;
   const filters = document.getElementById("recipe-filters");
   const results = document.getElementById("recipe-results");
   const sheet = document.getElementById("recipe-sheet");
-  if (!app || !filters || !results || !sheet) return;
-  if (!data || !data.recipes || !data.recipes.length) {
-    console.error("[recipes] No recipe data loaded. Check js/recipes-data.js.");
-    return;
-  }
+  if (!app || !loadRecipes || !filters || !results || !sheet) return;
 
-  const RECIPES = data.recipes;
-  const byId = new Map(RECIPES.map((recipe) => [recipe.id, recipe]));
+  const COLUMNS = [
+    { key: "model" },
+    { key: "hardware" },
+    { key: "server" },
+    { key: "context", tip: "tips.tags.context", className: "recipe-col-context" },
+    { key: "tools", tip: "tips.tags.tools", className: "recipe-col-mark" },
+    { key: "reasoning", tip: "tips.tags.reasoning", className: "recipe-col-mark" },
+  ];
 
-  const HARDWARE = unique(RECIPES.map((r) => r.hardware)).map((id) => ({ id, label: RECIPES.find((r) => r.hardware === id).hardwareLabel }));
-
-  const genericFor = (hardware) => {
-    const generic = `${hardware.split("-")[0]}-any`;
-    return generic !== hardware && HARDWARE.some((h) => h.id === generic) ? generic : null;
-  };
-
-  const fromAddress = () => {
-    const id = decodeURIComponent(location.hash.slice(1));
-    return byId.has(id) ? id : null;
-  };
+  let RECIPES = [];
+  let byId = new Map();
 
   const state = {
-    selected: fromAddress() || data.defaultId,
+    selected: "",
     hardware: "",
-    useCases: [],
     query: "",
     file: "model-server-config.yaml",
   };
@@ -44,7 +35,31 @@
     return texts.get(key).replace(/\{(\w+)\}/g, (match, name) => (name in values ? values[name] : match));
   }
 
-  const USE_CASES = unique(RECIPES.flatMap((r) => r.useCases || [])).map((id) => ({ id, label: text(`useCases.${id}`) }));
+  const HARDWARE = () => unique(RECIPES.map((r) => r.hardware)).map((id) => ({ id, label: hardwareName(id) }));
+
+  const genericFor = (hardware) => {
+    const generic = `${hardware.split("-")[0]}-any`;
+    return generic !== hardware && HARDWARE().some((h) => h.id === generic) ? generic : null;
+  };
+
+  const fromAddress = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    return byId.has(id) ? id : null;
+  };
+
+  // Names of hardware and model servers. The copy gives the known names, so a
+  // new recipe in the repository still gets a readable name.
+  function hardwareName(id) {
+    return app.t(`recipes.hardwareNames.${id}`, { optional: true }) || readable(id);
+  }
+
+  function serverName(id) {
+    return app.t(`recipes.serverNames.${id}`, { optional: true }) || readable(id);
+  }
+
+  function readable(id) {
+    return id.replace(/-any$/, "").replace(/-/g, " ").toUpperCase();
+  }
 
   const sheetToggle = document.getElementById("recipe-sheet-toggle");
   function setSheetShown(show) {
@@ -74,15 +89,52 @@
     if (id && id !== state.selected) { state.selected = id; setSheetShown(true); renderResults(); }
   });
 
+  results.setAttribute("aria-live", "polite");
   renderColumns();
   renderFilters();
-  renderResults();
+  setUpTips();
+  load();
+
+  function load() {
+    results.replaceChildren(statusRow(text("loading"), "recipe-loading"));
+    sheetContent.replaceChildren(el("p", "recipe-empty", [text("noSelection")]));
+    loadRecipes()
+      .then(show)
+      .catch((error) => {
+        console.error("[recipes] The page could not read the recipes from opencairn-stack.", error);
+        showFailed();
+      });
+  }
+
+  function show(recipes) {
+    RECIPES = recipes;
+    byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
+    const address = fromAddress();
+    if (address) state.selected = address;
+    else if (!byId.has(state.selected)) state.selected = recipes.length ? recipes[0].id : "";
+    renderFilters();
+    renderResults();
+  }
+
+  function showFailed() {
+    const cell = statusRow(text("failed"), "recipe-error");
+    const retry = el("button", "recipe-retry", [text("retry")]);
+    retry.type = "button";
+    retry.addEventListener("click", load);
+    cell.append(retry);
+    results.replaceChildren(el("tr", null, [cell]));
+  }
+
+  function statusRow(label, className) {
+    const cell = el("td", className, [label]);
+    cell.colSpan = COLUMNS.length;
+    return cell;
+  }
 
   function renderFilters() {
     const search = SHOW_MODEL_SEARCH && (filters.querySelector(".recipe-search") || searchField());
     filters.replaceChildren(...[
-      menu("hardware", HARDWARE, state.hardware, (id) => { state.hardware = id; }),
-      USE_CASES.length && menu("useCase", USE_CASES, state.useCases, (ids) => { state.useCases = ids; }, { multiple: true }),
+      menu("hardware", HARDWARE(), state.hardware, (id) => { state.hardware = id; }),
       search,
     ].filter(Boolean));
   }
@@ -114,13 +166,12 @@
 
   function renderResults() {
     const query = state.query.toLowerCase();
-    const matches = (r) =>
-      (!state.useCases.length || (r.useCases || []).some((id) => state.useCases.includes(id))) &&
-      (!query || `${r.publisher}/${r.model}`.toLowerCase().includes(query));
+    const matches = (r) => !query || `${r.publisher}/${r.model}`.toLowerCase().includes(query);
 
-    const generic = state.hardware && genericFor(state.hardware);
-    const visible = (state.hardware
-      ? [...RECIPES.filter((r) => r.hardware === state.hardware), ...RECIPES.filter((r) => r.hardware === generic)]
+    const hardware = state.hardware;
+    const generic = hardware && genericFor(hardware);
+    const visible = (hardware
+      ? [...RECIPES.filter((r) => r.hardware === hardware), ...RECIPES.filter((r) => r.hardware === generic)]
       : RECIPES
     ).filter(matches);
 
@@ -128,8 +179,7 @@
 
     if (visible.length) results.replaceChildren(...visible.map(resultRow));
     else {
-      const cell = el("td", "recipe-empty", [text("empty")]);
-      cell.colSpan = 7;
+      const cell = statusRow(text("empty"), "recipe-empty");
       results.replaceChildren(el("tr", null, [cell]));
     }
     revealSelected();
@@ -151,7 +201,7 @@
   function renderColumns() {
     const columns = document.getElementById("recipe-columns");
     if (!columns) return;
-    const heading = (key, tip, className) => {
+    const heading = ({ key, tip, className }) => {
       const label = text(`columns.${key}`);
       const shown = shortTitle(key);
       const cell = el("th", className, [shown]);
@@ -159,37 +209,16 @@
       if (shown !== label) { cell.setAttribute("aria-label", label); cell.title = label; }
       if (tip) {
         const name = el("span", "explain", [shown]);
-        setTip(name, text("tips.kinds.fact"), label, tip);
+        setTip(name, text("tips.kinds.fact"), label, text(tip));
         cell.replaceChildren(name);
       }
       return cell;
     };
-    columns.replaceChildren(el("tr", null, [
-      heading("model"),
-      heading("hardware"),
-      heading("server"),
-      heading("context", text("tips.tags.context"), "recipe-col-context"),
-      heading("tools", text("tips.tags.tools"), "recipe-col-mark"),
-      heading("reasoning", text("tips.tags.reasoning"), "recipe-col-mark"),
-      useCaseHeading(),
-    ]));
+    columns.replaceChildren(el("tr", null, COLUMNS.map(heading)));
   }
 
   function shortTitle(key) {
     return app.t(`recipes.columnsShort.${key}`, { optional: true }) || text(`columns.${key}`);
-  }
-
-  function useCaseHeading() {
-    const label = text("columns.useCase");
-    const shown = shortTitle("useCase");
-    const name = el("span", "explain", [shown]);
-    setTip(name, text("tips.kinds.useCase"), label, USE_CASES
-      .map((useCase) => `${text("filters.name", { name: useCase.label })} ${text(`tips.useCases.${useCase.id}`)}`)
-      .join("\n"));
-    const cell = el("th", null, [name]);
-    cell.scope = "col";
-    if (shown !== label) { cell.setAttribute("aria-label", label); cell.title = label; }
-    return cell;
   }
 
   function resultRow(r) {
@@ -197,19 +226,17 @@
     const pick = el("button", "recipe-pick", [
       el("span", "recipe-pick__model", [r.model]),
       el("span", "recipe-pick__publisher", [r.publisher]),
-      el("span", "recipe-pick__where", [`${r.hardwareLabel} · ${r.serverLabel}`]),
+      el("span", "recipe-pick__where", [`${hardwareName(r.hardware)} · ${serverName(r.server)}`]),
     ]);
     pick.type = "button";
     pick.setAttribute("aria-pressed", String(selected));
-    const useCases = (r.useCases || []).map((id) => text(`useCases.${id}`)).join(", ");
     const row = el("tr", `data-table__row${selected ? " is-selected" : ""}`, [
       el("td", "recipe-cell-model", [pick]),
-      el("td", "recipe-cell-nowrap", [r.hardwareLabel]),
-      el("td", "recipe-cell-nowrap", [r.serverLabel]),
+      el("td", "recipe-cell-nowrap", [hardwareName(r.hardware)]),
+      el("td", "recipe-cell-nowrap", [serverName(r.server)]),
       el("td", null, [contextBar(r.facts.context)]),
       el("td", "recipe-cell-mark", [mark(r.facts.tools)]),
       el("td", "recipe-cell-mark", [mark(r.facts.reasoning)]),
-      el("td", "recipe-cell-uses", [useCases]),
     ]);
     row.addEventListener("click", (event) => {
       state.selected = r.id;
@@ -223,7 +250,7 @@
   }
 
   function contextBar(tokens) {
-    const longest = Math.max(...RECIPES.map((r) => r.facts.context || 0));
+    const longest = Math.max(1, ...RECIPES.map((r) => r.facts.context || 0));
     const low = Math.log2(16384);
     const width = tokens ? Math.max(6, ((Math.log2(tokens) - low) / (Math.log2(longest) - low)) * 100) : 0;
     const fill = el("i");
@@ -238,7 +265,6 @@
     return app.mark(on, { yes: text("facts.yes"), no: text("facts.no") });
   }
 
-  setUpTips();
   function setUpTips() {
     const tip = document.getElementById("tip");
     const body = document.querySelector(".recipe-body");
@@ -302,47 +328,46 @@
     const fact = (label, value, wide, group) => [el("div", ["card__fact", wide && "is-wide", group && "is-group-start"].filter(Boolean).join(" "), [el("dt", null, [label]), el("dd", null, [value])])];
     const list = el("dl", "card__facts card__facts--two", [
       ...fact(text("facts.publisher"), r.publisher),
-      ...fact(text("facts.model"), link(text("sheet.modelCard"), `https://huggingface.co/${r.publisher}/${r.model}`)),
-      ...fact(text("columns.hardware"), r.hardwareLabel),
-      ...fact(text("columns.server"), r.serverLabel),
+      ...fact(text("facts.model"), link(text("sheet.modelCard"), r.modelUrl)),
+      ...fact(text("columns.hardware"), hardwareName(r.hardware)),
+      ...fact(text("columns.server"), serverName(r.server)),
       ...(r.image ? fact(text("facts.image"), el("code", null, [r.image]), true) : []),
-      ...fact(text("columns.useCase"), useCasesFact(r), true, true),
       ...fact(text("columns.context"), facts.context ? text("facts.context", { count: facts.context.toLocaleString(app.locale) }) : text("facts.contextDefault")),
       ...fact(text("columns.tools"), yesNo(facts.tools)),
       ...fact(text("columns.reasoning"), yesNo(facts.reasoning)),
     ]);
 
-    sheetContent.replaceChildren(...[
+    sheetContent.replaceChildren(
       el("div", "recipe-sheet__head", [
         el("p", "card__kind", [text("sheet.kind")]),
         el("h2", "card__title", [r.model]),
-        el("p", "card__text", [text("where", { server: r.serverLabel, hardware: r.hardwareLabel })]),
+        el("p", "card__text", [text("where", { server: serverName(r.server), hardware: hardwareName(r.hardware) })]),
         list,
       ]),
 
-      STACK_IS_PUBLIC && useThisRecipe(r),
+      useThisRecipe(r),
 
       el("section", "recipe-files", [
         el("div", "recipe-files__top", [
           el("h3", "recipe-files__name", [text("sheet.files")]),
-          STACK_IS_PUBLIC && link(text("sheet.github"), `${data.repo}/tree/${data.branch}/recipes/${r.id}`),
+          link(text("sheet.github"), loadRecipes.recipeUrl(r.id)),
         ]),
         tabs,
-        codeBlock(file.text, "code-block--file", file.name),
+        fileBlock(file),
       ]),
-    ].filter(Boolean));
+    );
+
+    if (!r.loaded) loadRecipes.loadFiles(r).then(() => { if (r.loaded && r.id === state.selected) renderSheet(); });
+  }
+
+  function fileBlock(file) {
+    if (!file) return el("p", "recipe-file-status", [text("sheet.filesNone")]);
+    if (file.text !== null) return codeBlock(file.text, "code-block--file", file.name);
+    return el("p", "recipe-file-status", [text(file.error ? "sheet.filesFailed" : "sheet.filesLoading")]);
   }
 
   function yesNo(on) {
     return app.mark(on, { yes: text("facts.yes"), no: text("facts.no"), word: true });
-  }
-
-  function useCasesFact(r) {
-    const uses = el("span", "card__use-cases", [(r.useCases || []).map((id) => text(`useCases.${id}`)).join(", ")]);
-    const sources = (data.benchmarks && data.benchmarks.sources) || [];
-    if (!sources.length) return uses;
-    const links = sources.flatMap((source, i) => [i ? ` ${text("useCases.creditAnd")} ` : " ", link(source.name, source.url)]);
-    return el("span", null, [uses, el("span", "card__note", [text("useCases.credit"), ...links, "."])]);
   }
 
   function useThisRecipe(r) {
@@ -350,10 +375,16 @@
     return el("section", "recipe-use-panel", [
       el("h3", "recipe-files__name", [text("sheet.use.title")]),
       el("ol", "recipe-use", [
+        el("li", null, [text("sheet.use.clone"), codeBlock(`git clone ${loadRecipes.repo}.git && cd ${repoName()}`)]),
+        el("li", null, [text("sheet.use.setup"), codeBlock("./setup.sh")]),
         el("li", null, [text("sheet.use.select"), codeBlock(env)]),
         el("li", null, [text("sheet.use.start"), codeBlock("docker compose up -d")]),
       ]),
     ]);
+  }
+
+  function repoName() {
+    return loadRecipes.repo.split("/").pop();
   }
 
   function setTip(node, kind, name, description) {
@@ -365,7 +396,7 @@
   function codeBlock(content, modifier, name = "") {
     const copy = app.copyButton(() => content, { copy: text("sheet.copy"), copied: text("sheet.copied"), failed: text("sheet.copyFailed") });
     const pre = el("pre");
-    if (/\.ya?ml$|^\.env$/.test(name)) pre.append(...highlight(content));
+    if (/\.(ya?ml|toml)$|^\.env$/.test(name)) pre.append(...highlight(content));
     else pre.textContent = content;
     return el("div", `code-block ${modifier || ""}`.trim(), [pre, copy]);
   }
