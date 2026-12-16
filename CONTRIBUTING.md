@@ -50,6 +50,10 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory public
 Open [English](http://127.0.0.1:8080/?lang=en) and [French](http://127.0.0.1:8080/?lang=fr).
 Check both themes and a window as narrow as a phone.
 
+The Model Recipes page reads its files from GitHub while you read it, so it
+needs a network connection. When GitHub does not answer, the page shows a
+message and a **Try again** button.
+
 ## Pull requests
 
 - Fork the repository and open the pull request from your fork. Only

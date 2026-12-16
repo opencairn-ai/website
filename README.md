@@ -13,6 +13,7 @@ public/
   copy/en.js, copy/fr.js                  Site copy, one file per language
   css/styles.css                          Styles; light and dark color tokens at the top
   js/app.js                               Fills in the copy; pop-ups, theme switch
+  js/recipes-load.js                      Reads the model recipes from opencairn-stack in the browser
   fonts/                                  Space Grotesk, Geist Pixel Square and JetBrains Mono
   assets/opencairn-logo*.svg              Wordmark, light and dark, from the design system
   assets/og-card.png                      Share card for link previews (the image a link shows)
@@ -22,6 +23,14 @@ TEMPLATES.md                              The shared templates (intro, table, fi
 .github/workflows/pages.yml               Publishes public/ to GitHub Pages on every push to main
 .github/banner.png                        Banner at the top of this README (not published)
 ```
+
+## Model recipes
+
+This repository holds no recipes. The Model Recipes page reads them from
+[opencairn-ai/opencairn-stack](https://github.com/opencairn-ai/opencairn-stack)
+while a visitor reads the page. A new recipe in that repository appears here
+within 30 minutes. A visitor who opens that page sends that visitor's IP
+address to GitHub.
 
 ## Contributing, security and conduct
 
