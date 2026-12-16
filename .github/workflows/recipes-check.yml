@@ -1,0 +1,53 @@
+name: Recipe check
+
+# The Model Recipes page reads its files from opencairn-ai/opencairn-stack.
+# This job opens the page in a browser and reads the live repository. It fails
+# when the repository changes in a way the page cannot read.
+
+on:
+  schedule:
+    - cron: "30 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recipes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the live recipes in a browser
+        run: |
+          set -euo pipefail
+
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory public >/tmp/opencairn-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then break; fi
+            sleep 0.25
+          done
+
+          CHROME_FLAGS="--headless --no-sandbox --disable-gpu --disable-dev-shm-usage --dump-dom --virtual-time-budget=30000"
+
+          HTML=$(google-chrome $CHROME_FLAGS --user-data-dir="$(mktemp -d)" "http://127.0.0.1:8080/recipes.html?lang=en" 2>/dev/null)
+
+          if [[ "$HTML" == *"recipe-error"* ]]; then
+            echo "The page could not read the recipes from opencairn-stack." >&2
+            exit 1
+          fi
+          if [[ "$HTML" != *"data-table__row"* ]]; then
+            echo "The recipe table has no rows. A recipe file or folder may have changed." >&2
+            exit 1
+          fi
+          if [[ "$HTML" != *"code-block"* ]]; then
+            echo "The selected recipe shows no file." >&2
+            exit 1
+          fi
+
+          ROWS=$(printf '%s' "$HTML" | grep -o "data-table__row" | wc -l | tr -d " ")
+          echo "OK: the page reads $ROWS recipes from opencairn-stack."
