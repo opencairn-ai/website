@@ -3,10 +3,10 @@
 This repository holds the website of OpenCairn, [opencairn.ai](https://opencairn.ai).
 OpenCairn is the sovereign, open source AI stack from Mozilla and Mila.
 
-OpenCairn is in Preview. This website only shows the stack, the recipes and
-the roadmap. Their files live in
+OpenCairn is in Preview. This website only shows the stack architecture, the
+model recipes and the roadmap. The recipe files live in
 [opencairn-ai/opencairn-stack](https://github.com/opencairn-ai/opencairn-stack).
-Send changes for those files to that repository.
+Send changes for them to that repository.
 
 ## What helps
 
